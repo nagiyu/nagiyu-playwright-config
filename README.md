@@ -1,8 +1,41 @@
-<!-- nagiyu-package-template から作った、npm パッケージのリポジトリの README の雛形。リポジトリ名と説明を書き換えて使う -->
+# nagiyu-playwright-config
 
-# リポジトリ名
+nagiyu の Web のサービスで共通に使う Playwright の E2E の設定を、`@nagiyu/playwright-config` として配る。
 
-<!-- このパッケージが何かを書く。npmjs.com のパッケージのページにもこの README が出る -->
+中身は次のとおり。
+
+- デバイスは `chromium-desktop`・`chromium-mobile`・`webkit-mobile` の 3 つ。`chromium-mobile` だけ Service Worker をブロックする
+- 環境変数 `PROJECT` にデバイスの名前を渡すと、そのデバイスだけを流す
+- 環境変数 `CI` があると、リトライを 2 回、ワーカーを 1 本にし、タイムアウトを延ばす。webServer は `npm run start` で起動し、既に立っているサーバーを使わない。`CI` が無いときは `npm run dev` で起動し、既に立っているサーバーがあればそれを使う
+- `baseURL` は環境変数 `BASE_URL` (無ければ `http://localhost:3000`)
+- レポートは html (`playwright-report`)・json (`test-results/results.json`)・list
+
+## 使い方
+
+```sh
+npm install --save-dev @nagiyu/playwright-config @playwright/test
+```
+
+```ts
+// playwright.config.ts
+import { createPlaywrightConfig } from '@nagiyu/playwright-config';
+
+export default createPlaywrightConfig({
+  webServerUrl: 'http://localhost:3000/api/health',
+});
+```
+
+渡せるオプションは次のとおり。どれも省略できる。
+
+| オプション | 内容 | 既定 |
+|---|---|---|
+| `testDir` | テストのディレクトリ | `./tests/e2e` |
+| `webServerUrl` | webServer の起動を待つときに叩く URL | `http://localhost:3000` |
+| `webServerEnv` | webServer のプロセスへ渡す追加の環境変数 | なし |
+| `webServerTimeout` | webServer の起動を待つ上限 (ms) | 2 分 |
+| `extraHTTPHeaders` | `use.extraHTTPHeaders` に足すヘッダ | なし |
+
+webServer は、`playwright.config.ts` のあるディレクトリで `npm run dev` / `npm run start` を実行して起動する。`.env.test` などを読むときは、使う側で dotenv を呼んでから `createPlaywrightConfig` を呼ぶ。
 
 運用ルール・skill・agent・docs の正本は [nagiyu-platform](https://github.com/nagiyu/nagiyu-platform) にある。
 
@@ -21,19 +54,6 @@
   - Default branch を `develop` にする
   - Pull Requests → Automatically delete head branches を ON にする
 - Settings → Rules → Rulesets で、ブランチの保護を設定する
-
-### ファイル
-
-- `package.json` を書き換える
-  - `name` を `@nagiyu/<パッケージ名>` にする
-  - `description` を書く
-  - `repository.url` を、このリポジトリの URL と完全に一致させる。Trusted Publisher と provenance の照合に使われるので、食い違うと publish が失敗する
-  - `files` に、配るファイルを足す
-  - 書き換えたら `npm install` を実行して、`package-lock.json` を合わせる
-- `README.md` の、リポジトリ名と説明を書き換える
-- `CLAUDE.md` の「このリポジトリ固有のこと」を埋める
-- `CODEOWNERS` を見直す
-- 必要に応じて、`.github/pull_request_template.md` にそのリポジトリ向けの項目を足す
 
 ### npmjs.com の設定
 

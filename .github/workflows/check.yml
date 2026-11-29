@@ -1,0 +1,21 @@
+name: check
+
+# pack した tarball から設定を読み込めるかを、master に入る前に確かめる。
+# files や exports、ビルドを書き損じたまま publish すると、版を 1 つ無駄にするため
+on:
+  pull_request:
+    branches: [develop, master]
+
+permissions:
+  contents: read
+
+jobs:
+  check-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - run: npm run check:package
