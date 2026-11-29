@@ -1,16 +1,37 @@
 {
-  "name": "@nagiyu/package-name",
+  "name": "@nagiyu/playwright-config",
   "version": "0.0.0",
-  "description": "",
+  "description": "nagiyu の Web サービスで共通に使う Playwright の E2E 設定",
   "license": "MIT OR Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/nagiyu/repository-name.git"
+    "url": "git+https://github.com/nagiyu/nagiyu-playwright-config.git"
   },
+  "type": "module",
   "files": [
+    "dist",
     "MIT_LICENSE",
     "Apache_LICENSE"
   ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "prepack": "npm run build",
+    "check:package": "bash scripts/check-package.sh"
+  },
+  "peerDependencies": {
+    "@playwright/test": ">=1.65"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "^26",
+    "typescript": "^6"
+  },
   "engines": {
     "node": ">=26"
   }
