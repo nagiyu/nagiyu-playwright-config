@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# pack した tarball を別のディレクトリに入れ、使う側と同じ形で設定を読み込めるかを確かめる。
+# files や exports、ビルドの書き損じは、リポジトリの中のファイルを直接見ても気づけず、publish してから表に出るため、tarball で見る
+set -euo pipefail
+
+repo_dir=$(cd "$(dirname "$0")/.." && pwd)
+work_dir=$(mktemp -d)
+trap 'rm -rf "$work_dir"' EXIT
+
+# npm pack は prepack でビルドするので、publish と同じ中身になる
+tarball=$(cd "$repo_dir" && npm pack --silent --pack-destination "$work_dir" | tail -n 1)
+
+consumer="$work_dir/consumer"
+mkdir -p "$consumer/tests/e2e"
+cd "$consumer"
+# package.json に type を書かず、CommonJS として読まれる使う側 (Web のサービスと同じ) で確かめる
+npm init -y >/dev/null
+# peerDependencies は使う側が入れるものなので、ここで入れる。版はこのリポジトリの devDependencies にそろえる
+deps=$(node -e '
+  const p = require(process.argv[1]);
+  const names = [...Object.keys(p.peerDependencies), "typescript", "@types/node"];
+  console.log(names.map((n) => `${n}@${p.devDependencies[n]}`).join(" "));
+' "$repo_dir/package.json")
+# shellcheck disable=SC2086
+npm install --silent --no-save --no-package-lock --ignore-scripts "$work_dir/$tarball" $deps
+
+cat > playwright.config.ts <<'CONFIG'
+import { createPlaywrightConfig } from '@nagiyu/playwright-config';
+
+export default createPlaywrightConfig({
+  webServerUrl: 'http://localhost:3000/api/health',
+  extraHTTPHeaders: { 'X-Test-Mode': 'true' },
+});
+CONFIG
+
+cat > tests/e2e/sample.spec.ts <<'SPEC'
+import { test } from '@playwright/test';
+
+test('sample', () => {});
+SPEC
+
+# 型が any に落ちず、配った型で検査されていることを、モノレポ向けで持たないオプションが型エラーになることで見る
+cat > types-check.ts <<'TYPES'
+import { createPlaywrightConfig } from '@nagiyu/playwright-config';
+
+// @ts-expect-error workspace はモノレポの中でしか意味を持たないので持たない
+createPlaywrightConfig({ workspace: '@nagiyu/sample-web' });
+TYPES
+npx --no-install tsc --noEmit --strict --skipLibCheck --module nodenext --moduleResolution nodenext --types node playwright.config.ts types-check.ts
+
+# --list は webServer を起動せず、ブラウザも要らない
+list_projects() {
+  # テストは 1 件なので、デバイスごとに 1 行ずつ出る。同じ名前が重なれば 2 行になる
+  npx --no-install playwright test --list | sed -nE 's/^ *\[([^]]+)\] .*/\1/p' | sort | tr '\n' ' '
+}
+
+projects=$(list_projects)
+if [ "$projects" != "chromium-desktop chromium-mobile webkit-mobile " ]; then
+  echo "::error::3 つのデバイスが読み込まれていない: $projects"
+  exit 1
+fi
+
+projects=$(PROJECT=chromium-mobile list_projects)
+if [ "$projects" != "chromium-mobile " ]; then
+  echo "::error::PROJECT でデバイスを絞れていない: $projects"
+  exit 1
+fi
+
+echo "ok: @nagiyu/playwright-config"

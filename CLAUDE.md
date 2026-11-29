@@ -7,4 +7,6 @@
 
 ## このリポジトリ固有のこと
 
-<!-- このリポジトリ固有のことを書く。運用ルールは nagiyu-platform に置き、ここには書かない -->
+- 配る設定の中身 (`src/index.ts`) を変えると、使う側すべての E2E の流れ方が変わる。変えるときは、何が変わるかを PR に書く
+- Playwright は `node_modules` の中の `.ts` を読めないので、`prepack` で tsc にかけた `dist/` を配る。`dist/` はコミットしない
+- `files`・`exports`・依存・ビルドの設定を変えたら `npm run check:package` で確かめる。pack した tarball を CommonJS の使う側に入れて、型の検査と、`playwright test --list` でデバイスの数と `PROJECT` の絞り込みを見ている
