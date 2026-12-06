@@ -3,7 +3,7 @@ sources:
   - package.json
   - src/index.ts
   - tsconfig.json
-sources_hash: 254c5e7e8485dad6f5ec37d92ac9ebee44e03ee3b01bc6676e958883c361913b
+sources_hash: 9deceb7b0caaa4c23aafdda764bf0ba07baaeb8d2f8a618a27c591aad958262e
 ---
 
 # 配るものと、その約束
@@ -60,6 +60,8 @@ Web のサービスの Playwright の E2E の設定を組み立てる関数 `cre
 ### `@playwright/test` は peerDependencies にする
 
 使う側のテストと設定は、同じ `@playwright/test` を使わないと動かない。`devices` の中身も、使う側が入れた版のものを使う。依存に持つと、版が食い違ったときに 2 つ入りうる。
+
+peer の範囲は、`@nagiyu/toolchain` が固定する `@playwright/test` の版 1 つにする。`@nagiyu/toolchain` を入れた使う側は、その版のほかを入れられない (`npm install` が `ERESOLVE` で止まる) ので、広い範囲を書いても、その外の版で動くことを確かめる場が無い。
 
 ### TypeScript で書き、JS にして配る
 
