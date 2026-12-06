@@ -28,9 +28,8 @@
     "@playwright/test": ">=1.65"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
-    "@types/node": "^26",
-    "typescript": "^6"
+    "@nagiyu/toolchain": "^0.1.0",
+    "@playwright/test": "1.65.1"
   },
   "engines": {
     "node": ">=26"
