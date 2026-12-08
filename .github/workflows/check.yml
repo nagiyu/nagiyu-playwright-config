@@ -1,7 +1,6 @@
 name: check
 
-# pack した tarball から設定を読み込めるかを、master に入る前に確かめる。
-# files や exports、ビルドを書き損じたまま publish すると、版を 1 つ無駄にするため
+# PR で、配るパッケージと docs のサイト (docs-site/) を確かめる
 on:
   pull_request:
     branches: [develop, master]
@@ -9,7 +8,14 @@ on:
 permissions:
   contents: read
 
+# 同じ PR の古いコミットに対する検査は要らないので、新しい run が来たら打ち切る
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
+  # pack した tarball から設定を読み込めるかを、master に入る前に確かめる。
+  # files や exports、ビルドを書き損じたまま publish すると、版を 1 つ無駄にするため
   check-package:
     runs-on: ubuntu-latest
     steps:
@@ -19,3 +25,34 @@ jobs:
           node-version-file: .nvmrc
       - run: npm ci
       - run: npm run check:package
+
+  docs-site:
+    runs-on: ubuntu-latest
+
+    # 公開と同じ実行環境で確かめるため、共通イメージの上で動かす
+    container:
+      image: ghcr.io/nagiyu/nagiyu-platform/ci:base-v3
+
+    # コンテナのジョブでは run の既定のシェルが sh になり、bash の構文が通らない
+    defaults:
+      run:
+        shell: bash
+        working-directory: docs-site
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: npm ci
+      - run: npm run lint
+      - if: success() || failure()
+        run: npm run format:check
+      # カバレッジのしきい値 (jest.config.ts) を下回ると、ここで落ちる
+      - if: success() || failure()
+        run: npm run test:coverage
+      # VitePress の設定とテーマは単体テストを持たないので、型だけは確かめる
+      - if: success() || failure()
+        run: npx tsc -p .
+      # docs の書き方が VitePress で通ること (壊れたリンク、Vue と衝突する記法、配置に当たらない文書) を確かめる
+      - if: success() || failure()
+        run: npm run build
