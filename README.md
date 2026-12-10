@@ -2,13 +2,7 @@
 
 nagiyu の Web のサービスで共通に使う Playwright の E2E の設定を、`@nagiyu/playwright-config` として配る。
 
-中身は次のとおり。
-
-- デバイスは `chromium-desktop`・`chromium-mobile`・`webkit-mobile` の 3 つ。`chromium-mobile` だけ Service Worker をブロックする
-- 環境変数 `PROJECT` にデバイスの名前を渡すと、そのデバイスだけを流す
-- 環境変数 `CI` があると、リトライを 2 回、ワーカーを 1 本にし、タイムアウトを延ばす。webServer は `npm run start` で起動し、既に立っているサーバーを使わない。`CI` が無いときは `npm run dev` で起動し、既に立っているサーバーがあればそれを使う
-- `baseURL` は環境変数 `BASE_URL` (無ければ `http://localhost:3000`)
-- レポートは html (`playwright-report`)・json (`test-results/results.json`)・list
+何を決めていて、使う側が何を当てにしてよいか、なぜその形かは [配るものと、その約束](./docs/package.md) にある。
 
 ## 使い方
 
@@ -25,19 +19,18 @@ export default createPlaywrightConfig({
 });
 ```
 
-渡せるオプションは次のとおり。どれも省略できる。
-
-| オプション | 内容 | 既定 |
-|---|---|---|
-| `testDir` | テストのディレクトリ | `./tests/e2e` |
-| `webServerUrl` | webServer の起動を待つときに叩く URL | `http://localhost:3000` |
-| `webServerEnv` | webServer のプロセスへ渡す追加の環境変数 | なし |
-| `webServerTimeout` | webServer の起動を待つ上限 (ms) | 2 分 |
-| `extraHTTPHeaders` | `use.extraHTTPHeaders` に足すヘッダ | なし |
-
 webServer は、`playwright.config.ts` のあるディレクトリで `npm run dev` / `npm run start` を実行して起動する。`.env.test` などを読むときは、使う側で dotenv を呼んでから `createPlaywrightConfig` を呼ぶ。
 
 運用ルール・skill・agent・docs の正本は [nagiyu-platform](https://github.com/nagiyu/nagiyu-platform) にある。
+
+## docs のサイト
+
+`docs/` の文書を、VitePress のサイト (`docs-site/`) で、このリポジトリの GitHub Pages に公開する。公開先は `https://nagiyu.github.io/nagiyu-playwright-config/`。
+
+- PR では、`.github/workflows/check.yml` の `docs-site` ジョブが、サイトの lint・整形・テスト・型・ビルドを確かめる。文書が `docs/layout.json` の配置に当たらないと、ビルドが落ちる
+- `develop` への push で、`.github/workflows/docs-pages-deploy.yml` が公開する
+- `docs-site/` は、ルートとは別の npm プロジェクトである。サイトの依存を、配るパッケージの依存と lockfile に混ぜないためである
+- 手元で見るときは、`docs-site/` で `npm ci` と `npm run dev` を実行する
 
 ## ブランチとリリース
 

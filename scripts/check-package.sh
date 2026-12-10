@@ -15,12 +15,16 @@ mkdir -p "$consumer/tests/e2e"
 cd "$consumer"
 # package.json に type を書かず、CommonJS として読まれる使う側 (Web のサービスと同じ) で確かめる
 npm init -y >/dev/null
-# peerDependencies は使う側が入れるものなので、ここで入れる。版はこのリポジトリの devDependencies にそろえる
+# peerDependencies は使う側が入れるものなので、ここで入れる。版はこのリポジトリに入っているものにそろえる。
+# typescript と @types/node は @nagiyu/toolchain が束ねていて、devDependencies に版を持たないため、入っている版を読む
 deps=$(node -e '
-  const p = require(process.argv[1]);
+  const path = require("node:path");
+  const repo = process.argv[1];
+  const p = require(path.join(repo, "package.json"));
   const names = [...Object.keys(p.peerDependencies), "typescript", "@types/node"];
-  console.log(names.map((n) => `${n}@${p.devDependencies[n]}`).join(" "));
-' "$repo_dir/package.json")
+  const version = (n) => require(path.join(repo, "node_modules", n, "package.json")).version;
+  console.log(names.map((n) => `${n}@${version(n)}`).join(" "));
+' "$repo_dir")
 # shellcheck disable=SC2086
 npm install --silent --no-save --no-package-lock --ignore-scripts "$work_dir/$tarball" $deps
 
