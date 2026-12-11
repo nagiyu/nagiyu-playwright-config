@@ -25,11 +25,11 @@
     "check:package": "bash scripts/check-package.sh"
   },
   "peerDependencies": {
-    "@playwright/test": "1.65.1"
+    "@playwright/test": "1.65.2"
   },
   "devDependencies": {
-    "@nagiyu/toolchain": "^0.2.0",
-    "@playwright/test": "1.65.1"
+    "@nagiyu/toolchain": "^0.3.0",
+    "@playwright/test": "1.65.2"
   },
   "engines": {
     "node": ">=26 <27"
