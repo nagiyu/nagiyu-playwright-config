@@ -3,7 +3,7 @@ sources:
   - package.json
   - src/index.ts
   - tsconfig.json
-sources_hash: 5a104d624caa892ee1d9054c0067a11f67240ba1b65f924ceddc63dc37b7e58c
+sources_hash: 0da9600c0c021f77486fb6ed0d8b7ab8defd44c92ead094b9062d6ccfaeae401
 ---
 
 # 配るものと、その約束
