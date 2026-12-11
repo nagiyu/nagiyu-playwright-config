@@ -34,11 +34,13 @@ webServer は、`playwright.config.ts` のあるディレクトリで `npm run d
 
 ## ブランチとリリース
 
-- 既定のブランチは `develop`。作業ブランチから `develop` へ PR で入れる
-- リリースするときは、`develop` から `release/vX.Y.Z` を切って `package.json` の `version` を上げ (`npm version X.Y.Z --no-git-tag-version` で `package-lock.json` もそろう)、`master` へ PR を出す
+- 既定のブランチは `develop`
+- 配るもの (npm に出すパッケージの中身・依存・設定) を変える変更は、Issue のマイルストーンの版の `integration/vX.Y.Z` へ PR で入れる。その版の integration が無ければ、`develop` から作る。配るものを変えない変更 (docs、運用ルールなど) は、作業ブランチから `develop` へ PR で入れる
+- 版は `package.json` の `version` に持つ。リリースするときは、`integration/vX.Y.Z` の上で版を上げ (`npm version X.Y.Z --no-git-tag-version` で `package-lock.json` もそろう)、`integration/vX.Y.Z` から `develop` へ、`develop` から `master` へ、PR で出す。`release/vX.Y.Z` は使わない
 - `master` に入ると、その版が未公開なら npmjs.com へ publish される。公開済みなら何もしない
+- dev 環境へデプロイする資材を持たないので、dev のロックは使わない
 - 依存には、ほかのパッケージの公開済みの版だけを使う
-- 考え方は nagiyu-platform の [ブランチの規約](https://github.com/nagiyu/nagiyu-platform/blob/develop/docs/platform/rules/branching.md) と同じ
+- 考え方と進め方は nagiyu-platform の [ブランチの規約](https://github.com/nagiyu/nagiyu-platform/blob/develop/docs/platform/rules/branching.md) と [リリースの規約](https://github.com/nagiyu/nagiyu-platform/blob/develop/docs/platform/rules/release.md) にある
 
 ## ライセンス
 
