@@ -3,7 +3,7 @@ sources:
   - package.json
   - src/index.ts
   - tsconfig.json
-sources_hash: 0da9600c0c021f77486fb6ed0d8b7ab8defd44c92ead094b9062d6ccfaeae401
+sources_hash: eaa456b2150c57d1352fde16aeffdd3ac9dc02bd71e2581f40725d50afc8d1d6
 ---
 
 # 配るものと、その約束
@@ -61,7 +61,9 @@ Web のサービスの Playwright の E2E の設定を組み立てる関数 `cre
 
 使う側のテストと設定は、同じ `@playwright/test` を使わないと動かない。`devices` の中身も、使う側が入れた版のものを使う。依存に持つと、版が食い違ったときに 2 つ入りうる。
 
-peer の範囲は、`@nagiyu/toolchain` が固定する `@playwright/test` の版 1 つにする。`@nagiyu/toolchain` を入れた使う側は、その版のほかを入れられない (`npm install` が `ERESOLVE` で止まる) ので、広い範囲を書いても、その外の版で動くことを確かめる場が無い。
+peer の範囲は、下限を持ち、上は `@nagiyu/toolchain` の最新が固定する `@playwright/test` の版までにする。`@nagiyu/toolchain` を入れた使う側は、その版のほかを入れられない (`npm install` が `ERESOLVE` で止まる) ので、版 1 つに絞ると、使う側は `@nagiyu/toolchain` とこのパッケージを同時にしか上げられない。範囲にしておけば、`@nagiyu/toolchain` が `@playwright/test` を上げても、使う側はどちらを先に上げてもよい。範囲で動くことは、`npm run check:package` が範囲の下限と範囲内の最新の両方で確かめる。
+
+`@nagiyu/toolchain` が新しい `@playwright/test` を固定したら、範囲の上を広げる。上を広げるだけで下限を変えない変更は、使う側で今通っているものを落とさないので、パッチで出す。下限を上げるのは、使う側で今通っているものが落ちうる変更なので、マイナーで出す。
 
 ### TypeScript で書き、JS にして配る
 
