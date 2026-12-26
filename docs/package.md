@@ -17,7 +17,7 @@ Web のサービスの Playwright の E2E の設定を組み立てる関数 `cre
 `createPlaywrightConfig(options)` は、呼んだ時点の環境変数を読んで、Playwright の設定のオブジェクトを返す。使う側の書き方や結果が変わる選択は次のとおり。
 
 - デバイスは `chromium-desktop`・`chromium-mobile`・`webkit-mobile` の 3 つで、Service Worker をブロックするのは `chromium-mobile` だけ。環境変数 `PROJECT` にデバイスの名前を渡すと、そのデバイスだけを流す
-- 環境変数 `CI` があると、リトライし、ワーカーを 1 本にし、`test.only` を禁止し、タイムアウトを延ばす
+- 環境変数 `CI` があると、リトライし、ワーカーを 1 本にし、`test.only` を禁止する。テスト全体と `expect` のタイムアウトを延ばし、操作のタイムアウト (`actionTimeout`) には、ローカルに無い上限を付ける
 - webServer は、設定ファイルのあるディレクトリで、`CI` があれば `npm run start`、無ければ `npm run dev` を実行して起動する。既に立っているサーバーを使うのは `CI` が無いときだけ
 - 接続先は環境変数 `BASE_URL` で変えられ、無ければ `http://localhost:3000`
 - レポートは `playwright-report` (html) と `test-results/results.json` (json) に出す
@@ -33,8 +33,8 @@ Web のサービスの Playwright の E2E の設定を組み立てる関数 `cre
 
 | 変更 | 上げ方 |
 |---|---|
-| 使う側で今通っているテストが落ちうる、または挙動が変わるもの (既定値を変える、デバイスを足す・外す、引数を外す、上の選択を変える) | マイナー |
-| そうでないもの (引数を足す、文書だけを直す) | パッチ |
+| 使う側で今通っているもの (テスト、型の検査、`npm install` など) が落ちうる、または挙動が変わるもの (既定値を変える、デバイスを足す・外す、引数を外す、上の選択を変える、peer の範囲の下限を上げる) | マイナー |
+| そうでないもの (引数を足す、文書だけを直す、peer の範囲の上限を広げるだけで、下限を変えない) | パッチ |
 
 入口のパス (`.`) は変えない。
 
@@ -61,9 +61,10 @@ Web のサービスの Playwright の E2E の設定を組み立てる関数 `cre
 
 使う側のテストと設定は、同じ `@playwright/test` を使わないと動かない。`devices` の中身も、使う側が入れた版のものを使う。依存に持つと、版が食い違ったときに 2 つ入りうる。
 
-peer の範囲は、下限を持ち、上は `@nagiyu/toolchain` の最新が固定する `@playwright/test` の版までにする。`@nagiyu/toolchain` を入れた使う側は、その版のほかを入れられない (`npm install` が `ERESOLVE` で止まる) ので、版 1 つに絞ると、使う側は `@nagiyu/toolchain` とこのパッケージを同時にしか上げられない。範囲にしておけば、`@nagiyu/toolchain` が `@playwright/test` を上げても、使う側はどちらを先に上げてもよい。範囲で動くことは、`npm run check:package` が範囲の下限と範囲内の最新の両方で確かめる。
+peer は、版 1 つではなく範囲にする。`@nagiyu/toolchain` は `@playwright/test` を 1 つの版に固定するので、peer が版 1 つだと、`@nagiyu/toolchain` がその固定を変えたとき、使う側は `@nagiyu/toolchain`・`@playwright/test`・このパッケージの 3 つを同時にしか上げられない。範囲にすれば、範囲を広げた版のこのパッケージを先に上げ、あとから `@nagiyu/toolchain` を `@playwright/test` と一緒に上げられる。逆に、入っているこのパッケージの範囲が新しい固定を含まないまま `@nagiyu/toolchain` を先に上げると、`npm install` が `ERESOLVE` で止まる。範囲で動くことは、`npm run check:package` が範囲の下限と範囲内の最新の両方で確かめる。
 
-`@nagiyu/toolchain` が新しい `@playwright/test` を固定したら、範囲の上を広げる。上を広げるだけで下限を変えない変更は、使う側で今通っているものを落とさないので、パッチで出す。下限を上げるのは、使う側で今通っているものが落ちうる変更なので、マイナーで出す。
+- 上限は、`@nagiyu/toolchain` の最新が固定する版までにする。固定が変わったら広げる。上限を広げるだけなら、使う側は今の版のまま使える
+- 下限は、このパッケージに要る機能が `@playwright/test` の新しい版にしか無いとき、上げてよい。下限を上げると、範囲の外になった版を固定している使う側で、`npm install` が止まりうる
 
 ### TypeScript で書き、JS にして配る
 
