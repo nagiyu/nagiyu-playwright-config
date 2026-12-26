@@ -10,7 +10,7 @@ nagiyu の Web のサービスで共通に使う Playwright の E2E の設定を
 npm install --save-dev @nagiyu/playwright-config "@playwright/test@$(npm view @nagiyu/playwright-config 'peerDependencies.@playwright/test')"
 ```
 
-`@playwright/test` の版を指定しないと、このパッケージの peer の範囲の外の最新が入り、あとの `npm ci` が `ERESOLVE` で止まるので、範囲を npm から読んで渡す。
+`@playwright/test` の版を指定しないと、このパッケージの peer の範囲の外の版が入ることがあり、そのときは `npm install` か、あとの `npm ci` が `ERESOLVE` で止まる。そのため、範囲を npm から読んで渡す。
 
 ```ts
 // playwright.config.ts
