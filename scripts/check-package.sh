@@ -3,13 +3,16 @@
 # files や exports、ビルドの書き損じは、リポジトリの中のファイルを直接見ても気づけず、publish してから表に出るため、tarball で見る
 set -euo pipefail
 
+# 呼び出し元の環境に PROJECT があるとデバイスが絞られ、3 つそろうかを見られない
+unset PROJECT
+
 repo_dir=$(cd "$(dirname "$0")/.." && pwd)
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 
 # npm pack は prepack でビルドするので、publish と同じ中身になる。
-# ビルドのエラーは標準出力に出るので、tarball の名前を取り出す前に受けておき、落ちたときに見せる
-(cd "$repo_dir" && npm pack --silent --pack-destination "$work_dir") > "$work_dir/pack.log" || {
+# ビルドのエラーは標準出力に出て、tarball の名前だけを取り出すと消えるので、いったんファイルに受ける
+(cd "$repo_dir" && npm pack --loglevel error --pack-destination "$work_dir") > "$work_dir/pack.log" || {
   cat "$work_dir/pack.log" >&2
   exit 1
 }
@@ -77,15 +80,20 @@ createPlaywrightConfig({ workspace: '@nagiyu/sample-web' });
 TYPES
   npx --no-install tsc --noEmit --strict --skipLibCheck --module nodenext --moduleResolution nodenext --types node playwright.config.ts types-check.ts
 
-  # デバイスが 1 つも無いと --list 自体が失敗する。そこで終わらせず、下の比較で何が崩れたかを出す
   local projects
-  projects=$(PROJECT='' list_projects) || true
+  projects=$(list_projects) || {
+    echo "::error::@playwright/test@$1 で playwright test --list が失敗した"
+    exit 1
+  }
   if [ "$projects" != "chromium-desktop chromium-mobile webkit-mobile " ]; then
     echo "::error::@playwright/test@$1 で 3 つのデバイスが読み込まれていない: $projects"
     exit 1
   fi
 
-  projects=$(PROJECT=chromium-mobile list_projects) || true
+  projects=$(PROJECT=chromium-mobile list_projects) || {
+    echo "::error::@playwright/test@$1 で PROJECT を渡した playwright test --list が失敗した"
+    exit 1
+  }
   if [ "$projects" != "chromium-mobile " ]; then
     echo "::error::@playwright/test@$1 で PROJECT でデバイスを絞れていない: $projects"
     exit 1
