@@ -10,7 +10,8 @@ trap 'rm -rf "$work_dir"' EXIT
 # npm pack は prepack でビルドするので、publish と同じ中身になる
 tarball=$(cd "$repo_dir" && npm pack --silent --pack-destination "$work_dir" | tail -n 1)
 
-# typescript と @types/node は、どの peer の版で確かめるときも同じものを使う
+# typescript と @types/node は @nagiyu/toolchain が束ねていて、devDependencies に版が無いため、入っている版を node_modules から読む。
+# どの peer の版で確かめるときも同じものを使う
 tool_deps=$(node -e '
   const path = require("node:path");
   const repo = process.argv[1];
@@ -22,6 +23,9 @@ tool_deps=$(node -e '
 peer_range=$(node -p 'require(process.argv[1]).peerDependencies["@playwright/test"]' "$repo_dir/package.json")
 peer_versions=$(npm view "@playwright/test@$peer_range" version --json | node -e '
   const v = [].concat(JSON.parse(require("node:fs").readFileSync(0, "utf8")));
+  // npm view の並びは版の番号の順とは限らないので、下限と最新を取る前に並べ直す。
+  // 範囲の指定はプレリリースを含まないので、数字の大小だけで比べれば足りる
+  v.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   console.log([...new Set([v[0], v[v.length - 1]])].join(" "));
 ')
 
@@ -33,6 +37,8 @@ list_projects() {
 
 # 引数の版の @playwright/test を入れた使う側を作り、設定を読み込めるかを確かめる
 check_consumer() {
+  # npm install などのエラーには確かめている版が出ないので、どこで落ちても分かるように先に出す
+  echo "check: @playwright/test@$1"
   local consumer="$work_dir/consumer-$1"
   mkdir -p "$consumer/tests/e2e"
   cd "$consumer"
@@ -40,7 +46,7 @@ check_consumer() {
   npm init -y >/dev/null
   # peerDependencies は使う側が入れるものなので、ここで入れる
   # shellcheck disable=SC2086
-  npm install --silent --no-save --no-package-lock --ignore-scripts "$work_dir/$tarball" "@playwright/test@$1" $tool_deps
+  npm install --loglevel error --no-save --no-package-lock --ignore-scripts "$work_dir/$tarball" "@playwright/test@$1" $tool_deps
 
   cat > playwright.config.ts <<'CONFIG'
 import { createPlaywrightConfig } from '@nagiyu/playwright-config';
