@@ -10,25 +10,39 @@ trap 'rm -rf "$work_dir"' EXIT
 # npm pack は prepack でビルドするので、publish と同じ中身になる
 tarball=$(cd "$repo_dir" && npm pack --silent --pack-destination "$work_dir" | tail -n 1)
 
-consumer="$work_dir/consumer"
-mkdir -p "$consumer/tests/e2e"
-cd "$consumer"
-# package.json に type を書かず、CommonJS として読まれる使う側 (Web のサービスと同じ) で確かめる
-npm init -y >/dev/null
-# peerDependencies は使う側が入れるものなので、ここで入れる。版はこのリポジトリに入っているものにそろえる。
-# typescript と @types/node は @nagiyu/toolchain が束ねていて、devDependencies に版を持たないため、入っている版を読む
-deps=$(node -e '
+# typescript と @types/node は、どの peer の版で確かめるときも同じものを使う
+tool_deps=$(node -e '
   const path = require("node:path");
   const repo = process.argv[1];
-  const p = require(path.join(repo, "package.json"));
-  const names = [...Object.keys(p.peerDependencies), "typescript", "@types/node"];
   const version = (n) => require(path.join(repo, "node_modules", n, "package.json")).version;
-  console.log(names.map((n) => `${n}@${version(n)}`).join(" "));
+  console.log(["typescript", "@types/node"].map((n) => `${n}@${version(n)}`).join(" "));
 ' "$repo_dir")
-# shellcheck disable=SC2086
-npm install --silent --no-save --no-package-lock --ignore-scripts "$work_dir/$tarball" $deps
 
-cat > playwright.config.ts <<'CONFIG'
+# 使う側は peer の範囲のどの版を入れていてもよいので、範囲の下限と、範囲内の最新の両方で確かめる
+peer_range=$(node -p 'require(process.argv[1]).peerDependencies["@playwright/test"]' "$repo_dir/package.json")
+peer_versions=$(npm view "@playwright/test@$peer_range" version --json | node -e '
+  const v = [].concat(JSON.parse(require("node:fs").readFileSync(0, "utf8")));
+  console.log([...new Set([v[0], v[v.length - 1]])].join(" "));
+')
+
+# --list は webServer を起動せず、ブラウザも要らない
+list_projects() {
+  # テストは 1 件なので、デバイスごとに 1 行ずつ出る。同じ名前が重なれば 2 行になる
+  npx --no-install playwright test --list | sed -nE 's/^ *\[([^]]+)\] .*/\1/p' | sort | tr '\n' ' '
+}
+
+# 引数の版の @playwright/test を入れた使う側を作り、設定を読み込めるかを確かめる
+check_consumer() {
+  local consumer="$work_dir/consumer-$1"
+  mkdir -p "$consumer/tests/e2e"
+  cd "$consumer"
+  # package.json に type を書かず、CommonJS として読まれる使う側 (Web のサービスと同じ) で確かめる
+  npm init -y >/dev/null
+  # peerDependencies は使う側が入れるものなので、ここで入れる
+  # shellcheck disable=SC2086
+  npm install --silent --no-save --no-package-lock --ignore-scripts "$work_dir/$tarball" "@playwright/test@$1" $tool_deps
+
+  cat > playwright.config.ts <<'CONFIG'
 import { createPlaywrightConfig } from '@nagiyu/playwright-config';
 
 export default createPlaywrightConfig({
@@ -37,37 +51,39 @@ export default createPlaywrightConfig({
 });
 CONFIG
 
-cat > tests/e2e/sample.spec.ts <<'SPEC'
+  cat > tests/e2e/sample.spec.ts <<'SPEC'
 import { test } from '@playwright/test';
 
 test('sample', () => {});
 SPEC
 
-# 型が any に落ちず、配った型で検査されていることを、モノレポ向けで持たないオプションが型エラーになることで見る
-cat > types-check.ts <<'TYPES'
+  # 型が any に落ちず、配った型で検査されていることを、モノレポ向けで持たないオプションが型エラーになることで見る
+  cat > types-check.ts <<'TYPES'
 import { createPlaywrightConfig } from '@nagiyu/playwright-config';
 
 // @ts-expect-error workspace はモノレポの中でしか意味を持たないので持たない
 createPlaywrightConfig({ workspace: '@nagiyu/sample-web' });
 TYPES
-npx --no-install tsc --noEmit --strict --skipLibCheck --module nodenext --moduleResolution nodenext --types node playwright.config.ts types-check.ts
+  npx --no-install tsc --noEmit --strict --skipLibCheck --module nodenext --moduleResolution nodenext --types node playwright.config.ts types-check.ts
 
-# --list は webServer を起動せず、ブラウザも要らない
-list_projects() {
-  # テストは 1 件なので、デバイスごとに 1 行ずつ出る。同じ名前が重なれば 2 行になる
-  npx --no-install playwright test --list | sed -nE 's/^ *\[([^]]+)\] .*/\1/p' | sort | tr '\n' ' '
+  local projects
+  projects=$(list_projects)
+  if [ "$projects" != "chromium-desktop chromium-mobile webkit-mobile " ]; then
+    echo "::error::@playwright/test@$1 で 3 つのデバイスが読み込まれていない: $projects"
+    exit 1
+  fi
+
+  projects=$(PROJECT=chromium-mobile list_projects)
+  if [ "$projects" != "chromium-mobile " ]; then
+    echo "::error::@playwright/test@$1 で PROJECT でデバイスを絞れていない: $projects"
+    exit 1
+  fi
+
+  echo "ok: @playwright/test@$1"
 }
 
-projects=$(list_projects)
-if [ "$projects" != "chromium-desktop chromium-mobile webkit-mobile " ]; then
-  echo "::error::3 つのデバイスが読み込まれていない: $projects"
-  exit 1
-fi
-
-projects=$(PROJECT=chromium-mobile list_projects)
-if [ "$projects" != "chromium-mobile " ]; then
-  echo "::error::PROJECT でデバイスを絞れていない: $projects"
-  exit 1
-fi
+for version in $peer_versions; do
+  check_consumer "$version"
+done
 
 echo "ok: @nagiyu/playwright-config"
