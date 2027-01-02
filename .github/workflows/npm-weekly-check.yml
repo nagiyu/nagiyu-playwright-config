@@ -1,6 +1,6 @@
 name: npm-weekly-check
 
-# 依存の古さと脆弱性を週に 1 回調べて、Issue にまとめる。
+# 依存の古さと脆弱性と、nagiyu-workflows への参照の古さと、CI の共通のイメージのタグの古さを週に 1 回調べて、報告することがあれば Issue にまとめる。
 # schedule は既定のブランチ (develop) の内容で動く
 on:
   schedule:
@@ -26,7 +26,7 @@ jobs:
         with:
           persist-credentials: false
       - id: check
-        uses: nagiyu/nagiyu-workflows/.github/actions/npm-weekly-check@v0.11.0
+        uses: nagiyu/nagiyu-workflows/.github/actions/npm-weekly-check@v0.12.0
 
   issue:
     runs-on: ubuntu-latest
@@ -35,7 +35,7 @@ jobs:
     permissions:
       issues: write
     steps:
-      - uses: nagiyu/nagiyu-workflows/.github/actions/npm-weekly-check-issue@v0.11.0
+      - uses: nagiyu/nagiyu-workflows/.github/actions/npm-weekly-check-issue@v0.12.0
         with:
           title: ${{ needs.check.outputs.title }}
           body: ${{ needs.check.outputs.body }}

@@ -3,7 +3,7 @@ name: check
 # PR で、配るパッケージと docs のサイト (docs-site/) を確かめる
 on:
   pull_request:
-    branches: [develop, master, "integration/**"]
+    branches: [develop, release, master, "integration/**"]
 
 permissions:
   contents: read
