@@ -3,7 +3,7 @@ name: check
 # PR で、配るパッケージと docs のサイト (docs-site/) を確かめる
 on:
   pull_request:
-    branches: [develop, master, "integration/**"]
+    branches: [develop, release, master, "integration/**"]
 
 permissions:
   contents: read
@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # pack した tarball から設定を読み込めるかを、master に入る前に確かめる。
+  # PR で、pack した tarball から設定を読み込めるかを確かめる。
   # files や exports、ビルドを書き損じたまま publish すると、版を 1 つ無駄にするため
   check-package:
     runs-on: ubuntu-latest
